@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIGNAL LOST — Waves Escape Room</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap');
+
+  :root {
+    --bg: #040d18;
+    --panel: #071428;
+    --border: #0a3060;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --success: #00ff88;
+    --danger: #ff3366;
+    --warn: #ffd700;
+    --text: #c8e6ff;
+    --dim: #4a7fa5;
+    --glow: 0 0 20px rgba(0,229,255,0.4);
+    --glow2: 0 0 20px rgba(255,107,53,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(0,40,80,0.4) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(0,100,150,0.2) 0%, transparent 50%);
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Animated wave bg */
+  .wave-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+  .wave-bg svg {
+    position: absolute;
+    bottom: 0;
+    width: 200%;
+    opacity: 0.06;
+    animation: wavemove 8s linear infinite;
+  }
+  .wave-bg svg:nth-child(2) {
+    opacity: 0.04;
+    animation: wavemove 12s linear infinite reverse;
+    bottom: 30px;
+  }
+  @keyframes wavemove {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+
+  /* SCREENS */
+  .screen {
+    display: none;
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+  /* TITLE SCREEN */
+  #screen-title {
+    text-align: center;
+    gap: 24px;
+  }
+  .title-badge {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    padding: 6px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: var(--glow); }
+    50% { opacity: 0.6; box-shadow: none; }
+  }
+  .main-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2.5rem, 8vw, 5rem);
+    font-weight: 900;
+    color: #fff;
+    line-height: 1;
+    text-shadow: 0 0 40px rgba(0,229,255,0.5), 0 0 80px rgba(0,229,255,0.2);
+    letter-spacing: 0.05em;
+  }
+  .main-title span { color: var(--accent); }
+  .subtitle {
+    font-family: 'Exo 2', sans-serif;
+    font-size: 1.1rem;
+    color: var(--dim);
+    font-weight: 300;
+    letter-spacing: 0.15em;
+  }
+  .story-box {
+    max-width: 600px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    padding: 20px 24px;
+    border-radius: 4px;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: #a0c8e8;
+    text-align: left;
+  }
+  .story-box strong { color: var(--accent2); font-family: 'Share Tech Mono', monospace; }
+
+  /* PROGRESS BAR */
+  .progress-strip {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--border);
+    z-index: 100;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--success));
+    transition: width 0.6s ease;
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  /* TOP BAR */
+  .top-bar {
+    position: fixed;
+    top: 8px; left: 0; right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+    z-index: 99;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--dim);
+  }
+  .room-indicator {
+    color: var(--accent);
+    letter-spacing: 0.1em;
+  }
+  .score-display { color: var(--warn); }
+
+  /* PANELS */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 28px;
+    max-width: 720px;
+    width: 100%;
+    position: relative;
+    overflow: hidden;
+  }
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.6;
+  }
+  .panel-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .room-num {
+    font-size: 0.7rem;
+    background: var(--accent);
+    color: #000;
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .panel-desc {
+    color: var(--dim);
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+    line-height: 1.6;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 16px;
+  }
+  .panel-desc strong { color: var(--text); }
+
+  /* QUESTION AREA */
+  .q-area { margin-bottom: 20px; }
+  .q-text {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #e0f0ff;
+    margin-bottom: 14px;
+    line-height: 1.6;
+  }
+  .q-hint {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent2);
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+
+  /* DIAGRAM / VISUAL */
+  .diagram {
+    background: rgba(0,20,40,0.8);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    margin: 14px 0;
+    text-align: center;
+  }
+  .diagram svg { max-width: 100%; }
+  .diagram-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--dim);
+    margin-top: 8px;
+  }
+
+  /* OPTIONS */
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .opt-btn {
+    background: rgba(10,48,96,0.4);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 0.9rem;
+    text-align: left;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .opt-btn::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .opt-btn:hover {
+    border-color: var(--accent);
+    background: rgba(0,229,255,0.08);
+    color: #fff;
+    transform: translateX(3px);
+  }
+  .opt-btn:hover::before { opacity: 1; }
+  .opt-btn.correct {
+    border-color: var(--success);
+    background: rgba(0,255,136,0.12);
+    color: var(--success);
+    pointer-events: none;
+  }
+  .opt-btn.correct::before { background: var(--success); opacity: 1; }
+  .opt-btn.wrong {
+    border-color: var(--danger);
+    background: rgba(255,51,102,0.1);
+    color: var(--danger);
+    pointer-events: none;
+    text-decoration: line-through;
+    opacity: 0.7;
+  }
+  .opt-btn.disabled { pointer-events: none; opacity: 0.5; }
+
+  /* TEXT INPUT */
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .code-input {
+    flex: 1;
+    background: rgba(0,10,20,0.8);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--accent);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.4rem;
+    padding: 10px 16px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .code-input:focus { border-color: var(--accent); box-shadow: var(--glow); }
+  .code-input.success { border-color: var(--success); color: var(--success); }
+  .code-input.error { border-color: var(--danger); color: var(--danger); animation: shake 0.3s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  /* BUTTONS */
+  .btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    box-shadow: var(--glow);
+  }
+  .btn-primary:hover { background: #33eeff; transform: translateY(-2px); box-shadow: 0 6px 30px rgba(0,229,255,0.5); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn-secondary:hover { background: rgba(0,229,255,0.1); }
+  .btn-orange {
+    background: var(--accent2);
+    color: #fff;
+    box-shadow: var(--glow2);
+  }
+  .btn-orange:hover { background: #ff8555; transform: translateY(-2px); }
+
+  /* FEEDBACK */
+  .feedback {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    display: none;
+  }
+  .feedback.show { display: block; }
+  .feedback.good {
+    background: rgba(0,255,136,0.08);
+    border: 1px solid var(--success);
+    color: var(--success);
+  }
+  .feedback.bad {
+    background: rgba(255,51,102,0.08);
+    border: 1px solid var(--danger);
+    color: #ff8fa8;
+  }
+  .feedback strong { color: inherit; }
+
+  /* KEYPAD */
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+    max-width: 260px;
+  }
+  .key-btn {
+    background: rgba(10,48,96,0.5);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .key-btn:hover { background: rgba(0,229,255,0.15); border-color: var(--accent); color: var(--accent); }
+  .key-btn:active { transform: scale(0.95); }
+
+  /* CLUE DISPLAY */
+  .clue-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 2rem;
+    color: var(--warn);
+    letter-spacing: 0.5em;
+    text-align: center;
+    padding: 20px;
+    background: rgba(0,10,20,0.8);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin: 12px 0;
+    text-shadow: 0 0 20px rgba(255,215,0,0.4);
+  }
+  .clue-display span { opacity: 0.3; }
+
+  /* ROOM LOCK */
+  .lock-icon {
+    font-size: 3rem;
+    text-align: center;
+    margin: 10px 0;
+    animation: levitate 3s ease-in-out infinite;
+  }
+  @keyframes levitate {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  /* SUCCESS */
+  .success-burst {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle, rgba(0,255,136,0.15) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+  .success-burst.flash { opacity: 1; }
+
+  /* PROGRESS ROOMS */
+  .rooms-nav {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .room-pip {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--dim);
+    transition: all 0.3s;
+  }
+  .room-pip.done { border-color: var(--success); color: var(--success); background: rgba(0,255,136,0.1); }
+  .room-pip.current { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.1); box-shadow: var(--glow); }
+
+  /* FINAL SCREEN */
+  #screen-win {
+    text-align: center;
+    gap: 20px;
+  }
+  .win-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 900;
+    color: var(--success);
+    text-shadow: 0 0 40px rgba(0,255,136,0.5);
+  }
+  .final-code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 3rem;
+    color: var(--warn);
+    letter-spacing: 0.5em;
+    text-shadow: 0 0 30px rgba(255,215,0,0.6);
+    animation: glow-pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes glow-pulse {
+    0%,100% { text-shadow: 0 0 30px rgba(255,215,0,0.6); }
+    50% { text-shadow: 0 0 60px rgba(255,215,0,1), 0 0 100px rgba(255,215,0,0.4); }
+  }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    max-width: 500px;
+    width: 100%;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px 12px;
+    text-align: center;
+  }
+  .stat-num {
+    font-family: 'Orbitron', monospace;
+    font-size: 1.8rem;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .stat-label {
+    font-size: 0.75rem;
+    color: var(--dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+  }
+
+  /* FORMULA BOX */
+  .formula-box {
+    display: inline-block;
+    background: rgba(0,10,30,0.9);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
+    padding: 8px 20px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--accent);
+    margin: 8px 0;
+    box-shadow: var(--glow);
+  }
+
+  /* MULTI QUESTION PROGRESS */
+  .q-counter {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--dim);
+    margin-bottom: 8px;
+  }
+  .q-dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .q-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.3s;
+  }
+  .q-dot.done { background: var(--success); }
+  .q-dot.current { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .options { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .panel { padding: 18px; }
+  }
+
+  /* Particle flash */
+  @keyframes particle-out {
+    0% { transform: translate(0,0) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+  }
+
+  .next-btn-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wave-bg">
+  <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0 40 C180 10 360 70 540 40 C720 10 900 70 1080 40 C1260 10 1440 60 1440 40 L1440 80 L0 80 Z" fill="#00e5ff"/>
+  </svg>
+  <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M0 50 C200 20 400 80 600 50 C800 20 1000 80 1200 50 C1350 30 1440 60 1440 50 L1440 80 L0 80 Z" fill="#ff6b35"/>
+  </svg>
+</div>
+
+<div class="progress-strip"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+<div class="success-burst" id="success-burst"></div>
+
+<!-- TOP BAR (hidden on title) -->
+<div class="top-bar" id="top-bar" style="display:none">
+  <span class="room-indicator" id="room-indicator">ROOM 1 / 5</span>
+  <span>SIGNAL LOST — WAVES MISSION</span>
+  <span class="score-display">⭐ <span id="score-display">0</span> pts</span>
+</div>
+
+<!-- ====== TITLE SCREEN ====== -->
+<div class="screen active" id="screen-title">
+  <div class="title-badge">🚨 EMERGENCY BROADCAST — YEAR 9 SCIENCE</div>
+  <div class="main-title">SIGNAL<br><span>LOST</span></div>
+  <div class="subtitle">A Waves Physics Escape Room</div>
+  <div class="story-box">
+    <strong>⚡ MISSION BRIEFING:</strong><br>
+    The Deep Space Monitoring Station has gone dark. A rogue AI has scrambled all communications — 
+    disrupting <strong>radio waves, sound signals, and optical transmissions</strong> across the network.<br><br>
+    To restore the signal, you must navigate <strong>5 locked rooms</strong>, each guarded by a physics puzzle. 
+    Solve them all to unlock the <strong>master override code</strong> and save the station.<br><br>
+    <strong>Your knowledge of waves is the only thing that can help.</strong>
+  </div>
+  <button class="btn btn-primary" onclick="startGame()">▶ BEGIN MISSION</button>
+</div>
+
+<!-- ====== ROOM SCREENS ====== -->
+<div class="screen" id="screen-game">
+  <div class="rooms-nav" id="rooms-nav"></div>
+  <div class="panel" id="game-panel">
+    <!-- Dynamic content -->
+  </div>
+</div>
+
+<!-- ====== WIN SCREEN ====== -->
+<div class="screen" id="screen-win">
+  <div class="title-badge">✅ ALL ROOMS CLEARED</div>
+  <div class="win-title">SIGNAL RESTORED!</div>
+  <p style="color:var(--dim); max-width:480px; line-height:1.7;">Outstanding work, Agent. All wave physics puzzles solved. The station is back online. Here is your master override code:</p>
+  <div class="final-code">W4V3S</div>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-num" id="final-score">0</div>
+      <div class="stat-label">Total Points</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="final-hints">0</div>
+      <div class="stat-label">Hints Used</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="final-time">0s</div>
+      <div class="stat-label">Time Taken</div>
+    </div>
+  </div>
+
+  <!-- KEY FACTS SUMMARY -->
+  <div class="panel" style="max-width:720px; margin-top:10px; text-align:left;">
+    <div class="panel-title">📡 Key Wave Facts — Revision Summary</div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; font-size:0.85rem; color:var(--dim); line-height:1.7">
+      <div>• Wave speed = frequency × wavelength <span style="color:var(--accent); font-family:monospace">(v = fλ)</span></div>
+      <div>• Transverse waves: oscillation ⊥ to travel direction</div>
+      <div>• Longitudinal waves: oscillation ∥ to travel direction</div>
+      <div>• Amplitude = max displacement from rest position</div>
+      <div>• Period = 1 / frequency (T = 1/f)</div>
+      <div>• Sound cannot travel through a vacuum</div>
+      <div>• Light speed in vacuum ≈ 3 × 10⁸ m/s</div>
+      <div>• EM spectrum: Radio → Micro → IR → Visible → UV → X-ray → Gamma</div>
+      <div>• Refraction: waves bend when speed changes</div>
+      <div>• Reflection: angle of incidence = angle of reflection</div>
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="restartGame()">↩ PLAY AGAIN</button>
+</div>
+
+<script>
+// ============================================================
+// GAME STATE
+// ============================================================
+let state = {
+  room: 0,
+  score: 0,
+  hintsUsed: 0,
+  startTime: null,
+  roomScores: [],
+  roomData: null
+};
+
+// ============================================================
+// ROOM DEFINITIONS
+// ============================================================
+const rooms = [
+  // ------- ROOM 1: Properties of Waves -------
+  {
+    id: 1,
+    title: "The Wave Observatory",
+    tag: "ROOM 01 — WAVE PROPERTIES",
+    desc: "The AI has scrambled the wave diagram labels. Identify each property to unlock the door.",
+    lock: "To escape, answer all questions correctly.",
+    type: "multi-mc",
+    questions: [
+      {
+        q: "The wave diagram below shows a transverse wave. What does the label A represent?",
+        diagram: "amplitude_diagram",
+        opts: ["Wavelength", "Amplitude", "Frequency", "Period"],
+        answer: 1,
+        feedback: "Correct! Amplitude is the maximum displacement of a point from its rest (equilibrium) position. It's measured from the midline to the peak (or trough) of the wave."
+      },
+      {
+        q: "What is the wavelength (λ) of a wave?",
+        opts: ["The height of the wave from rest position", "The number of waves passing per second", "The distance between two identical adjacent points on a wave", "The time for one complete wave"],
+        answer: 2,
+        feedback: "Correct! Wavelength is the distance between two identical adjacent points — e.g., peak to peak or trough to trough."
+      },
+      {
+        q: "A wave has a frequency of 50 Hz. What is the period of this wave?",
+        opts: ["50 s", "0.02 s", "5 s", "0.5 s"],
+        answer: 1,
+        feedback: "Correct! Period T = 1/f = 1/50 = 0.02 seconds. Period and frequency are reciprocals of each other."
+      },
+      {
+        q: "Which type of wave has oscillations perpendicular to the direction of wave travel?",
+        opts: ["Longitudinal", "Compression", "Transverse", "Sound"],
+        answer: 2,
+        feedback: "Correct! Transverse waves have oscillations at right angles (perpendicular) to the direction of energy transfer. Examples: light, ripples on water, seismic S-waves."
+      }
+    ],
+    codeDigit: "7"
+  },
+
+  // ------- ROOM 2: Wave Speed Calculation -------
+  {
+    id: 2,
+    title: "The Frequency Chamber",
+    tag: "ROOM 02 — WAVE CALCULATIONS",
+    desc: "The station's transmitter is locked by a numeric code. Decode it by solving wave speed problems.",
+    lock: "Enter the correct 4-digit code to proceed.",
+    type: "calculation-code",
+    intro: `The wave equation is:`,
+    formula: "v = f × λ",
+    questions: [
+      {
+        q: "A wave travels at 330 m/s with a wavelength of 0.5 m. What is the frequency in Hz?",
+        hint: "Rearrange v = fλ → f = v ÷ λ",
+        answer: "660",
+        unit: "Hz"
+      },
+      {
+        q: "A radio wave has frequency 100 MHz (1×10⁸ Hz) and travels at 3×10⁸ m/s. What is its wavelength in metres?",
+        hint: "Rearrange v = fλ → λ = v ÷ f",
+        answer: "3",
+        unit: "m"
+      },
+      {
+        q: "A water wave has wavelength 2 m and frequency 4 Hz. What is its speed in m/s?",
+        hint: "Use v = f × λ directly",
+        answer: "8",
+        unit: "m/s"
+      },
+      {
+        q: "A sound wave in water travels at 1500 m/s with frequency 500 Hz. What is the wavelength in metres?",
+        hint: "λ = v ÷ f",
+        answer: "3",
+        unit: "m"
+      }
+    ],
+    codeDigit: "4"
+  },
+
+  // ------- ROOM 3: EM Spectrum -------
+  {
+    id: 3,
+    title: "The Spectrum Vault",
+    tag: "ROOM 03 — ELECTROMAGNETIC SPECTRUM",
+    desc: "The AI has mixed up the electromagnetic spectrum. Sort the transmissions to restore order.",
+    lock: "Match each wave to its correct description.",
+    type: "multi-mc",
+    questions: [
+      {
+        q: "Which part of the EM spectrum has the LONGEST wavelength?",
+        opts: ["Gamma rays", "X-rays", "Visible light", "Radio waves"],
+        answer: 3,
+        feedback: "Correct! Radio waves have the longest wavelength (and lowest frequency) in the EM spectrum. Remember: as wavelength increases, frequency decreases."
+      },
+      {
+        q: "What do all electromagnetic waves have in common?",
+        opts: ["They all travel at the same speed in a vacuum", "They all require a medium to travel", "They all have the same wavelength", "They are all transverse and visible"],
+        answer: 0,
+        feedback: "Correct! All EM waves travel at the speed of light in a vacuum (approx. 3 × 10⁸ m/s). They are all transverse waves, but they don't all have the same wavelength — that's what distinguishes them!"
+      },
+      {
+        q: "Which EM wave is used to cook food in a microwave oven?",
+        opts: ["Infrared", "Ultraviolet", "Microwaves", "Radio waves"],
+        answer: 2,
+        feedback: "Correct! Microwaves cause water molecules in food to vibrate, generating heat. This is why food with water content heats up much faster than dry containers."
+      },
+      {
+        q: "A doctor uses this type of EM radiation to see inside the human body at bones and organs:",
+        opts: ["Gamma rays", "X-rays", "Ultraviolet", "Visible light"],
+        answer: 1,
+        feedback: "Correct! X-rays pass through soft tissue but are absorbed by denser material like bone, creating shadow images on a detector. Gamma rays are also ionising but are mainly used in cancer treatment."
+      },
+      {
+        q: "Which of these EM waves causes sunburn and can damage DNA?",
+        opts: ["Infrared", "Visible light (blue)", "Ultraviolet", "Radio waves"],
+        answer: 2,
+        feedback: "Correct! Ultraviolet radiation has enough energy to damage DNA, which can lead to sunburn and increase the risk of skin cancer. SPF sunscreen absorbs/reflects UV rays."
+      }
+    ],
+    codeDigit: "2"
+  },
+
+  // ------- ROOM 4: Reflection & Refraction -------
+  {
+    id: 4,
+    title: "The Mirror Maze",
+    tag: "ROOM 04 — REFLECTION & REFRACTION",
+    desc: "Light signals are bouncing incorrectly. Apply the laws of reflection and refraction to fix the path.",
+    lock: "Answer correctly to redirect the beam.",
+    type: "multi-mc",
+    questions: [
+      {
+        q: "A ray of light hits a plane mirror with an angle of incidence of 35°. What is the angle of reflection?",
+        opts: ["70°", "55°", "35°", "145°"],
+        answer: 2,
+        feedback: "Correct! The law of reflection states: angle of incidence = angle of reflection. Both angles are measured from the normal (perpendicular to the surface)."
+      },
+      {
+        q: "A light ray travels from air into glass and slows down. Which way does it bend?",
+        diagram: "refraction_diagram",
+        opts: [
+          "Towards the normal — it bends into the denser medium",
+          "Away from the normal — it speeds up in glass",
+          "It doesn't bend — only the speed changes",
+          "Away from the normal — it slows down"
+        ],
+        answer: 0,
+        feedback: "Correct! When a wave slows down entering a denser medium, it bends TOWARDS the normal. A useful memory trick: 'Fast to slow → bend towards the normal.'"
+      },
+      {
+        q: "Which of these is the correct definition of the 'normal' in reflection/refraction diagrams?",
+        opts: [
+          "The surface the wave hits",
+          "A line perpendicular to the surface at the point of incidence",
+          "The reflected ray",
+          "The angle between incident and reflected rays"
+        ],
+        answer: 1,
+        feedback: "Correct! The normal is an imaginary line drawn at 90° to the surface at the point where the ray hits. All angles in optics are measured from the normal, NOT the surface."
+      }
+    ],
+    codeDigit: "9"
+  },
+
+  // ------- ROOM 5: Sound Waves & Final Lock -------
+  {
+    id: 5,
+    title: "The Echo Chamber",
+    tag: "ROOM 05 — SOUND WAVES",
+    desc: "The final lock requires you to decode a secret transmission using your knowledge of sound waves.",
+    lock: "Enter the override code: the answers to these clues.",
+    type: "code-entry",
+    intro: "Decode the 4 clues below. Each answer gives you one digit of the master code.",
+    clues: [
+      {
+        q: "Sound is what type of wave? (1 = longitudinal, 2 = transverse)",
+        answer: "1",
+        hint: "Sound travels as compressions and rarefactions — particles oscillate along the direction of travel.",
+        feedback: "Correct! Sound is a longitudinal wave — particles vibrate parallel to (along) the direction of energy transfer, creating compressions and rarefactions."
+      },
+      {
+        q: "The speed of sound in air is approximately 330–340 m/s. A sound wave has frequency 170 Hz. What is its wavelength (in metres)?",
+        answer: "2",
+        hint: "λ = v ÷ f = 340 ÷ 170 = ?",
+        feedback: "Correct! λ = 340 ÷ 170 = 2 metres. Well done applying the wave equation!"
+      },
+      {
+        q: "Sound cannot travel through a vacuum. Why? Enter the number: 1 = it moves too fast, 2 = it needs a medium (particles) to travel, 3 = it is absorbed by space",
+        answer: "2",
+        hint: "Sound needs particles to pass energy between. Space is (nearly) empty.",
+        feedback: "Correct! Sound requires a medium (solid, liquid, or gas) because it travels by compressing and stretching particles. In a vacuum there are no particles to vibrate."
+      },
+      {
+        q: "If a sound wave's frequency increases, what happens to its pitch? Enter: 1 = gets higher, 2 = gets lower, 3 = stays the same",
+        answer: "1",
+        hint: "Think about how high-pitched sounds (soprano voice) compare to low-pitched (bass).",
+        feedback: "Correct! Higher frequency → higher pitch. Humans can hear approximately 20 Hz to 20,000 Hz. Ultrasound is above 20,000 Hz."
+      }
+    ],
+    finalCode: "1221"
+  }
+];
+
+// ============================================================
+// DIAGRAMS
+// ============================================================
+function getDiagram(type) {
+  if (type === "amplitude_diagram") {
+    return `
+    <svg viewBox="0 0 400 120" xmlns="http://www.w3.org/2000/svg" style="max-width:360px">
+      <!-- Baseline -->
+      <line x1="20" y1="60" x2="380" y2="60" stroke="#1a4060" stroke-width="1" stroke-dasharray="4,4"/>
+      <!-- Wave -->
+      <path d="M20,60 C50,10 90,10 120,60 C150,110 190,110 220,60 C250,10 290,10 320,60 C350,110 390,110 420,60" 
+            stroke="#00e5ff" stroke-width="2.5" fill="none"/>
+      <!-- Amplitude arrow -->
+      <line x1="70" y1="60" x2="70" y2="10" stroke="#ff6b35" stroke-width="1.5" marker-end="url(#arr)" marker-start="url(#arr2)"/>
+      <!-- A label -->
+      <text x="78" y="38" fill="#ff6b35" font-size="14" font-family="Share Tech Mono">A</text>
+      <!-- Wavelength arrow -->
+      <line x1="20" y1="100" x2="220" y2="100" stroke="#ffd700" stroke-width="1.5"/>
+      <line x1="20" y1="95" x2="20" y2="105" stroke="#ffd700" stroke-width="1.5"/>
+      <line x1="220" y1="95" x2="220" y2="105" stroke="#ffd700" stroke-width="1.5"/>
+      <text x="100" y="115" fill="#ffd700" font-size="12" font-family="Share Tech Mono" text-anchor="middle">λ</text>
+      <!-- Labels -->
+      <text x="200" y="56" fill="#4a7fa5" font-size="10" font-family="Share Tech Mono">rest position</text>
+      <defs>
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#ff6b35"/>
+        </marker>
+        <marker id="arr2" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto-start-reverse">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#ff6b35"/>
+        </marker>
+      </defs>
+    </svg>`;
+  }
+  if (type === "refraction_diagram") {
+    return `
+    <svg viewBox="0 0 300 160" xmlns="http://www.w3.org/2000/svg" style="max-width:280px">
+      <!-- Surface -->
+      <line x1="0" y1="80" x2="300" y2="80" stroke="#1a4060" stroke-width="2"/>
+      <rect x="0" y="80" width="300" height="80" fill="rgba(0,50,100,0.3)"/>
+      <text x="240" y="100" fill="#4a7fa5" font-size="10" font-family="Share Tech Mono">GLASS</text>
+      <text x="240" y="30" fill="#4a7fa5" font-size="10" font-family="Share Tech Mono">AIR</text>
+      <!-- Normal -->
+      <line x1="150" y1="10" x2="150" y2="150" stroke="#2a5070" stroke-width="1" stroke-dasharray="5,4"/>
+      <text x="155" y="20" fill="#2a5070" font-size="10" font-family="Share Tech Mono">normal</text>
+      <!-- Incident ray -->
+      <line x1="60" y1="10" x2="150" y2="80" stroke="#00e5ff" stroke-width="2" marker-end="url(#rarr)"/>
+      <text x="50" y="28" fill="#00e5ff" font-size="10" font-family="Share Tech Mono">incident</text>
+      <!-- Refracted ray -->
+      <line x1="150" y1="80" x2="190" y2="150" stroke="#ff6b35" stroke-width="2" marker-end="url(#oarr)"/>
+      <text x="192" y="135" fill="#ff6b35" font-size="10" font-family="Share Tech Mono">refracted</text>
+      <!-- Angle i -->
+      <path d="M150,50 A20,20 0 0,0 135,63" stroke="#00e5ff" fill="none" stroke-width="1"/>
+      <text x="128" y="55" fill="#00e5ff" font-size="10" font-family="Share Tech Mono">i</text>
+      <!-- Angle r -->
+      <path d="M150,110 A20,20 0 0,0 161,97" stroke="#ff6b35" fill="none" stroke-width="1"/>
+      <text x="163" y="115" fill="#ff6b35" font-size="10" font-family="Share Tech Mono">r</text>
+      <defs>
+        <marker id="rarr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#00e5ff"/>
+        </marker>
+        <marker id="oarr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#ff6b35"/>
+        </marker>
+      </defs>
+    </svg>`;
+  }
+  return '';
+}
+
+// ============================================================
+// GAME ENGINE
+// ============================================================
+let currentRoom = null;
+let roomPhase = null; // for multi-step rooms
+let calcAnswers = [];
+let codeInputValue = "";
+let questionIndex = 0;
+let questionsCorrect = 0;
+let hintShown = false;
+
+function startGame() {
+  state.startTime = Date.now();
+  document.getElementById('screen-title').classList.remove('active');
+  document.getElementById('screen-game').classList.add('active');
+  document.getElementById('top-bar').style.display = 'flex';
+  loadRoom(0);
+}
+
+function loadRoom(idx) {
+  state.room = idx;
+  currentRoom = rooms[idx];
+  questionIndex = 0;
+  questionsCorrect = 0;
+  calcAnswers = [];
+  hintShown = false;
+  codeInputValue = "";
+
+  updateProgressBar();
+  updateRoomsNav();
+  document.getElementById('room-indicator').textContent = `ROOM ${idx + 1} / ${rooms.length}`;
+
+  if (currentRoom.type === 'multi-mc') {
+    renderMultiMC();
+  } else if (currentRoom.type === 'calculation-code') {
+    renderCalcCode();
+  } else if (currentRoom.type === 'code-entry') {
+    renderCodeEntry();
+  }
+}
+
+function updateProgressBar() {
+  const pct = (state.room / rooms.length) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function updateRoomsNav() {
+  const nav = document.getElementById('rooms-nav');
+  nav.innerHTML = '';
+  rooms.forEach((r, i) => {
+    const pip = document.createElement('div');
+    pip.className = 'room-pip' + (i < state.room ? ' done' : i === state.room ? ' current' : '');
+    pip.textContent = i < state.room ? '✓' : (i + 1);
+    nav.appendChild(pip);
+  });
+}
+
+function updateScore() {
+  document.getElementById('score-display').textContent = state.score;
+}
+
+// ====== MULTI MC ROOM ======
+function renderMultiMC() {
+  const room = currentRoom;
+  const q = room.questions[questionIndex];
+  const total = room.questions.length;
+
+  let dotsHTML = room.questions.map((_, i) => {
+    let cls = i < questionIndex ? 'done' : i === questionIndex ? 'current' : '';
+    return `<div class="q-dot ${cls}"></div>`;
+  }).join('');
+
+  let diagramHTML = q.diagram ? `<div class="diagram">${getDiagram(q.diagram)}<div class="diagram-label">Fig. ${questionIndex + 1} — Wave Diagram</div></div>` : '';
+
+  let optsHTML = q.opts.map((o, i) =>
+    `<button class="opt-btn" onclick="checkMC(${i})">${o}</button>`
+  ).join('');
+
+  document.getElementById('game-panel').innerHTML = `
+    <div class="panel-title"><span class="room-num">${room.tag}</span></div>
+    <div style="font-family:'Orbitron',monospace; font-size:1.2rem; color:#fff; margin-bottom:6px;">${room.title}</div>
+    <div class="panel-desc">${room.desc}</div>
+    <div class="q-counter">QUESTION ${questionIndex + 1} OF ${total}</div>
+    <div class="q-dots">${dotsHTML}</div>
+    <div class="q-area">
+      <div class="q-text">${q.q}</div>
+      ${diagramHTML}
+      <div class="options">${optsHTML}</div>
+    </div>
+    <div class="feedback" id="feedback"></div>
+    <div class="next-btn-row" id="next-row" style="display:none">
+      <button class="btn btn-primary" id="next-btn" onclick="nextMCQuestion()">
+        ${questionIndex + 1 < total ? 'NEXT QUESTION →' : 'UNLOCK DOOR →'}
+      </button>
+    </div>
+  `;
+}
+
+function checkMC(idx) {
+  const q = currentRoom.questions[questionIndex];
+  const btns = document.querySelectorAll('.opt-btn');
+  btns.forEach(b => b.classList.add('disabled'));
+
+  const fb = document.getElementById('feedback');
+  if (idx === q.answer) {
+    btns[idx].classList.add('correct');
+    fb.className = 'feedback good show';
+    fb.innerHTML = `✅ <strong>Correct!</strong> ${q.feedback}`;
+    state.score += hintShown ? 5 : 10;
+    questionsCorrect++;
+    updateScore();
+    flashSuccess();
+  } else {
+    btns[idx].classList.add('wrong');
+    btns[q.answer].classList.add('correct');
+    fb.className = 'feedback bad show';
+    fb.innerHTML = `❌ <strong>Not quite.</strong> ${q.feedback}`;
+  }
+
+  document.getElementById('next-row').style.display = 'flex';
+  hintShown = false;
+}
+
+function nextMCQuestion() {
+  questionIndex++;
+  if (questionIndex < currentRoom.questions.length) {
+    renderMultiMC();
+  } else {
+    advanceRoom();
+  }
+}
+
+// ====== CALCULATION CODE ROOM ======
+function renderCalcCode() {
+  const room = currentRoom;
+  const q = room.questions[questionIndex];
+
+  let dotsHTML = room.questions.map((_, i) => {
+    let cls = i < questionIndex ? 'done' : i === questionIndex ? 'current' : '';
+    return `<div class="q-dot ${cls}"></div>`;
+  }).join('');
+
+  document.getElementById('game-panel').innerHTML = `
+    <div class="panel-title"><span class="room-num">${room.tag}</span></div>
+    <div style="font-family:'Orbitron',monospace; font-size:1.2rem; color:#fff; margin-bottom:6px;">${room.title}</div>
+    <div class="panel-desc">${room.desc}<br><br>${room.intro} <span class="formula-box">${room.formula}</span></div>
+    <div class="q-counter">CALCULATION ${questionIndex + 1} OF ${room.questions.length}</div>
+    <div class="q-dots">${dotsHTML}</div>
+    <div class="q-area">
+      <div class="q-text">${q.q}</div>
+      <div class="q-hint" id="hint-text" style="display:none">💡 HINT: ${q.hint}</div>
+      <div class="input-row">
+        <input type="number" class="code-input" id="calc-input" placeholder="?" style="font-size:1.2rem; letter-spacing:0.1em" />
+        <span style="align-self:center; color:var(--dim); font-family:'Share Tech Mono'">${q.unit}</span>
+      </div>
+    </div>
+    <div class="feedback" id="feedback"></div>
+    <div style="display:flex; gap:10px; margin-top:16px; justify-content:space-between; flex-wrap:wrap;">
+      <button class="btn btn-secondary" onclick="showCalcHint()">💡 HINT (-5 pts)</button>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-primary" onclick="checkCalc()">CHECK →</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('calc-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') checkCalc();
+  });
+}
+
+function showCalcHint() {
+  document.getElementById('hint-text').style.display = 'block';
+  hintShown = true;
+  state.hintsUsed++;
+}
+
+function checkCalc() {
+  const q = currentRoom.questions[questionIndex];
+  const val = document.getElementById('calc-input').value.trim();
+  const fb = document.getElementById('feedback');
+  const inp = document.getElementById('calc-input');
+
+  if (val === q.answer || parseFloat(val) === parseFloat(q.answer)) {
+    inp.classList.add('success');
+    fb.className = 'feedback good show';
+    fb.innerHTML = `✅ <strong>Correct!</strong> ${q.feedback || `The answer is ${q.answer} ${q.unit}.`} ${hintShown ? '' : '<br>+10 points!'}`;
+    state.score += hintShown ? 5 : 10;
+    questionsCorrect++;
+    updateScore();
+    flashSuccess();
+
+    setTimeout(() => {
+      questionIndex++;
+      hintShown = false;
+      if (questionIndex < currentRoom.questions.length) {
+        renderCalcCode();
+      } else {
+        advanceRoom();
+      }
+    }, 1800);
+  } else {
+    inp.classList.add('error');
+    fb.className = 'feedback bad show';
+    fb.innerHTML = `❌ Not quite — check your rearrangement of the formula. Try again!`;
+    setTimeout(() => {
+      inp.classList.remove('error');
+      inp.value = '';
+    }, 600);
+  }
+}
+
+// ====== CODE ENTRY ROOM (Final) ======
+let clueIndex = 0;
+let collectedDigits = [];
+
+function renderCodeEntry() {
+  const room = currentRoom;
+  clueIndex = 0;
+  collectedDigits = [];
+  renderClue();
+}
+
+function renderClue() {
+  const room = currentRoom;
+  const clue = room.clues[clueIndex];
+
+  let dotsHTML = room.clues.map((_, i) => {
+    let cls = i < clueIndex ? 'done' : i === clueIndex ? 'current' : '';
+    return `<div class="q-dot ${cls}"></div>`;
+  }).join('');
+
+  let collectedHTML = room.clues.map((_, i) => {
+    return i < collectedDigits.length
+      ? `<span style="color:var(--success)">${collectedDigits[i]}</span>`
+      : `<span>?</span>`;
+  }).join('');
+
+  document.getElementById('game-panel').innerHTML = `
+    <div class="panel-title"><span class="room-num">${room.tag}</span></div>
+    <div style="font-family:'Orbitron',monospace; font-size:1.2rem; color:#fff; margin-bottom:6px;">${room.title}</div>
+    <div class="panel-desc">${room.desc}<br><br>${room.intro}</div>
+    <div class="clue-display">${collectedHTML}</div>
+    <div class="q-counter">CLUE ${clueIndex + 1} OF ${room.clues.length}</div>
+    <div class="q-dots">${dotsHTML}</div>
+    <div class="q-area">
+      <div class="q-text">${clue.q}</div>
+      <div class="q-hint" id="hint-text" style="display:none">💡 ${clue.hint}</div>
+      <div class="input-row">
+        <input type="text" class="code-input" id="clue-input" placeholder="?" maxlength="1" style="max-width:100px" />
+      </div>
+    </div>
+    <div class="feedback" id="feedback"></div>
+    <div style="display:flex; gap:10px; margin-top:16px; justify-content:space-between; flex-wrap:wrap;">
+      <button class="btn btn-secondary" onclick="showClueHint()">💡 HINT (-5 pts)</button>
+      <button class="btn btn-orange" onclick="checkClue()">DECODE →</button>
+    </div>
+  `;
+
+  document.getElementById('clue-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') checkClue();
+  });
+}
+
+function showClueHint() {
+  document.getElementById('hint-text').style.display = 'block';
+  hintShown = true;
+  state.hintsUsed++;
+}
+
+function checkClue() {
+  const clue = currentRoom.clues[clueIndex];
+  const val = document.getElementById('clue-input').value.trim();
+  const fb = document.getElementById('feedback');
+  const inp = document.getElementById('clue-input');
+
+  if (val === clue.answer) {
+    inp.classList.add('success');
+    collectedDigits.push(val);
+    fb.className = 'feedback good show';
+    fb.innerHTML = `✅ <strong>Digit decoded!</strong> ${clue.feedback}`;
+    state.score += hintShown ? 5 : 10;
+    updateScore();
+    flashSuccess();
+
+    setTimeout(() => {
+      hintShown = false;
+      clueIndex++;
+      if (clueIndex < currentRoom.clues.length) {
+        renderClue();
+      } else {
+        advanceRoom();
+      }
+    }, 1800);
+  } else {
+    inp.classList.add('error');
+    fb.className = 'feedback bad show';
+    fb.innerHTML = `❌ That digit doesn't match — think carefully and try again.`;
+    setTimeout(() => {
+      inp.classList.remove('error');
+      inp.value = '';
+    }, 500);
+  }
+}
+
+// ====== ADVANCE / WIN ======
+function advanceRoom() {
+  state.room++;
+  if (state.room >= rooms.length) {
+    showWin();
+  } else {
+    // Brief "door unlocked" transition
+    document.getElementById('game-panel').innerHTML = `
+      <div style="text-align:center; padding:40px 20px;">
+        <div class="lock-icon">🔓</div>
+        <div style="font-family:'Orbitron',monospace; font-size:1.4rem; color:var(--success); margin:10px 0;">DOOR UNLOCKED</div>
+        <div style="color:var(--dim); margin-bottom:24px;">Room ${state.room} cleared. Proceeding to Room ${state.room + 1}...</div>
+        <button class="btn btn-primary" onclick="loadRoom(${state.room})">ENTER ROOM ${state.room + 1} →</button>
+      </div>
+    `;
+    updateRoomsNav();
+  }
+}
+
+function showWin() {
+  const elapsed = Math.round((Date.now() - state.startTime) / 1000);
+  document.getElementById('screen-game').classList.remove('active');
+  document.getElementById('top-bar').style.display = 'none';
+  document.getElementById('screen-win').classList.add('active');
+  document.getElementById('progress-fill').style.width = '100%';
+
+  document.getElementById('final-score').textContent = state.score;
+  document.getElementById('final-hints').textContent = state.hintsUsed;
+  document.getElementById('final-time').textContent = elapsed + 's';
+
+  flashSuccess();
+}
+
+function restartGame() {
+  state = { room: 0, score: 0, hintsUsed: 0, startTime: null };
+  document.getElementById('screen-win').classList.remove('active');
+  document.getElementById('screen-title').classList.add('active');
+  document.getElementById('progress-fill').style.width = '0%';
+}
+
+function flashSuccess() {
+  const el = document.getElementById('success-burst');
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 700);
+}
+</script>
+</body>
+</html>
